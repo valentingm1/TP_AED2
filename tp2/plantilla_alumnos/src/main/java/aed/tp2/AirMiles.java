@@ -10,26 +10,23 @@ public class AirMiles implements SistemaAirMiles {
     Trie<Promocion> trie;
     Usuario masAcumulador;
     Usuario masCanjeador;
-    private MaxHeap<Usuario> ranking;
+    private MaxHeap<EntradaRanking> ranking;
 
     public AirMiles() {
         arbol = new ABB<>();
         trie = new Trie<>();
-        //el comparador ordena por saldo y desempata por menor ID.
-        ranking = new MaxHeap<>((a, b) -> {
-            int orden = Double.compare(saldo(a), saldo(b));
-            return orden != 0 ? orden : Integer.compare(b.devolverIdentificador(), a.devolverIdentificador());
-        });
+        // NUEVO: EntradaRanking define compareTo; el heap ya no recibe un comparador.
+        ranking = new MaxHeap<>();
         masAcumulador = null;
         masCanjeador = null;
         Promocion promo = new Promocion(1, false, 0);
         trie.agregarPalabra("NoPromo", promo);
     }
 
-    // NUEVO: Usa el usuario ya localizado: comparar saldos cuesta O(1), sin buscar en el ABB.
-    private double saldo(Usuario usuario) {
-        return usuario.devolverMillasAcumuladas() + usuario.devolverMillasRecibidas()
-            - usuario.devolverMillasCanjeadas() - usuario.devolverMillasTransferidas();
+    // NUEVO: La entrada conserva el usuario; al cambiar sus millas solo hay que reordenarla.
+    private void actualizarRanking(Usuario usuario) {
+        Handle<EntradaRanking> posicion = usuario.devolverPosicionHeap();
+        posicion.modificar(posicion.valor());
     }
 
     private double factorUsuario(Usuario actual) {
@@ -56,7 +53,7 @@ public class AirMiles implements SistemaAirMiles {
         }
         arbol.insertar(nuevo);
         // NUEVO: El ABB y el heap comparten el mismo usuario; el handle permite reordenarlo.
-        nuevo.asignarPosicionHeap(ranking.insertar(nuevo));
+        nuevo.asignarPosicionHeap(ranking.insertar(new EntradaRanking(nuevo)));
     }
 
     public void registrarUsuarioConReferidor(int id, int ref) {
@@ -68,10 +65,10 @@ public class AirMiles implements SistemaAirMiles {
 
         referidor.sumarMillasAcumuladas(500);
         // NUEVO: Reordenar al referidor antes de insertar otro usuario en el heap.
-        referidor.devolverPosicionHeap().modificar(referidor);
+        actualizarRanking(referidor);
         // NUEVO: El bono del referido es fijo: 500 millas, independientemente de su ID.
         nuevo.sumarMillasAcumuladas(500);
-        nuevo.asignarPosicionHeap(ranking.insertar(nuevo));
+        nuevo.asignarPosicionHeap(ranking.insertar(new EntradaRanking(nuevo)));
         if (referidor.devolverMillasAcumuladas() > masAcumulador.devolverMillasAcumuladas()) {
             masAcumulador = referidor;
         }
@@ -98,7 +95,7 @@ public class AirMiles implements SistemaAirMiles {
             actual.sumarMillasAcumuladas(millasAGanar);
         }
         // NUEVO: El vuelo cambia el saldo: se reordena solo la entrada de este usuario.
-        actual.devolverPosicionHeap().modificar(actual);
+        actualizarRanking(actual);
         if (actual.devolverMillasAcumuladas() > masAcumulador.devolverMillasAcumuladas()) {
             masAcumulador = actual;
         }
@@ -109,7 +106,7 @@ public class AirMiles implements SistemaAirMiles {
         actual = arbol.devolver(actual);
         actual.sumarMillasCanjeadas(cantidad);
         // NUEVO: El canje reduce el saldo disponible, pero conserva el historico.
-        actual.devolverPosicionHeap().modificar(actual);
+        actualizarRanking(actual);
         if (actual.devolverMillasCanjeadas() + actual.devolverMillasTransferidas() > masCanjeador.devolverMillasCanjeadas() + masCanjeador.devolverMillasTransferidas()) {
             masCanjeador = actual;
         }
@@ -122,10 +119,10 @@ public class AirMiles implements SistemaAirMiles {
         transferido = arbol.devolver(transferido);
         transferidor.sumarMillasTransferidas(cantidad);
         // NUEVO: Actualizar cada prioridad antes de modificar la siguiente.
-        transferidor.devolverPosicionHeap().modificar(transferidor);
+        actualizarRanking(transferidor);
         // NUEVO: Lo recibido aumenta el saldo, no la categoria ni el acumulado historico.
         transferido.sumarMillasRecibidas(cantidad);
-        transferido.devolverPosicionHeap().modificar(transferido);
+        actualizarRanking(transferido);
         if (transferidor.devolverExclusividad() == null || transferidor.devolverExclusividad() == transferido) {
             transferidor.exclusivo(transferido);
         } else {
@@ -145,7 +142,7 @@ public class AirMiles implements SistemaAirMiles {
     public double consultarSaldo(int id) {
         Usuario actual = new Usuario(id);
         actual = arbol.devolver(actual);
-        return saldo(actual);
+        return actual.devolverSaldo();
     }
 
     public String consultarCategoria(int id) {
@@ -171,16 +168,16 @@ public class AirMiles implements SistemaAirMiles {
         int cantidad = Math.min(n, ranking.tamanio());
         int[] resultado = new int[cantidad];
 
-        Usuario[] extraidos = new Usuario[cantidad];
+        EntradaRanking[] extraidos = new EntradaRanking[cantidad];
 
         for (int i = 0; i < cantidad; i++) {
             extraidos[i] = ranking.extraerMaximo();
-            resultado[i] = extraidos[i].devolverIdentificador();
+            resultado[i] = extraidos[i].devolverUsuario().devolverIdentificador();
         }
         // NUEVO: Restaurar el heap y renovar los handles invalidados por las extracciones.
         // NUEVO: No se amplia el array al reinsertar: se conserva O(N log U).
-        for (Usuario usuario : extraidos)
-            usuario.asignarPosicionHeap(ranking.insertar(usuario));
+        for (EntradaRanking entrada : extraidos)
+            entrada.devolverUsuario().asignarPosicionHeap(ranking.insertar(entrada));
         return resultado;
     }
 

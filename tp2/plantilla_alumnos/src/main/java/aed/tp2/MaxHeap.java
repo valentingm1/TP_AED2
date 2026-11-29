@@ -1,9 +1,7 @@
 package aed.tp2;
 
-import java.util.Comparator;
 
-
-public class MaxHeap<T>{
+public class MaxHeap<T extends Comparable<T>>{
 
 
     public class Referencia implements Handle<T> {
@@ -26,16 +24,12 @@ public class MaxHeap<T>{
         }
     }
 
-    private Comparator<T> comparador;
-
     private Referencia[] elementos;
     private int cantidad;
 
-    //Probablemente haya que cambiarlo con un compareTo, todavía no estoy seguro.
-    // Creo que quiere que inicie vacío el heap, ahora está el criterio de comparación en la función que crea el heap
-    public MaxHeap(Comparator<T> comparador) {
-        this.comparador = comparador;
-        elementos = new MaxHeap.Referencia[8];
+
+    public MaxHeap() {
+        elementos = (Referencia[]) new MaxHeap<?>.Referencia[8];
     }
     //Lo casteo porque si no me tira error de array genérico/si pongo MaxHeap<> sin nada entre los <> me tira illegal start of type
     private void ampliar() {
@@ -86,7 +80,8 @@ public class MaxHeap<T>{
         else bajar(i);
     }
     private boolean mayor(int a, int b) {
-        return comparador.compare( elementos[a].valor, elementos[b].valor) > 0;
+        // NUEVO: Un resultado positivo indica mayor prioridad en el max heap.
+        return elementos[a].valor.compareTo(elementos[b].valor) > 0;
     }
     private void intercambiar(int a, int b) {
         Referencia aux = elementos[a]; elementos[a] = elementos[b]; elementos[b] = aux;
