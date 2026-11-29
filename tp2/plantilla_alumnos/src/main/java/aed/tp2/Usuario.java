@@ -5,6 +5,8 @@ public class Usuario {
     double millasAcumuladas;
     double millasCanjeadas;
     double millasTransferidas;
+    double millasRecibidas;
+    Handle<Usuario> posicionHeap;
     Usuario padre; //Solo se usa para el iterador
     Usuario hijoi; //Ambos hijos se usan para el ABB
     Usuario hijod;

@@ -26,7 +26,7 @@ public class MaxHeap<T>{
         }
     }
 
-    private final Comparator<T> comparador;
+    private Comparator<T> comparador;
 
     private Referencia[] elementos;
     private int cantidad;

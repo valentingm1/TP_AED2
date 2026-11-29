@@ -3,18 +3,30 @@ package aed.tp2;
 public class AirMiles implements SistemaAirMiles {
     /*COMPLETAR*/
     //Los usuarios es un ABB para agregarlos, con un heap para tenerlos en orden?
-    //las promocioes son ???
+    //las promocioes son ??? 
     //seria conveniente guardar a los mas acumuladores y canjeadores como un atributo aparte? considerando que nos piden complejidad 1 por lo que no los podemos busacar en un arbol
     ABBUsuarios arbol;
     TriePromociones trie;
+    private MaxHeap<Usuario> ranking = new MaxHeap<>(
+        //Creo el heap y le paso el criterio de comparación
+        (a, b) -> {
+        int orden = Double.compare(saldo(a), saldo(b));
+        return orden != 0 ? orden : Integer.compare(b.identificador, a.identificador);
+    });
+
+    // El usuario ya fue localizado: calcular su saldo cuesta O(1).
+    private double saldo(Usuario usuario) {
+        return usuario.millasAcumuladas + usuario.millasRecibidas
+            - usuario.millasCanjeadas - usuario.millasTransferidas;
+    }
 
     public AirMiles() {
         arbol = new ABBUsuarios();
         trie = new TriePromociones();
-    }
+    }   
 
     private double factorUsuario(Usuario usuario) {
-        double millas = usuario.millasAcumuladas - usuario.millasCanjeadas - usuario.millasTransferidas;
+        double millas = usuario.millasAcumuladas;
         if (0 <= millas && millas < 10000) {
             return 1;
         }
@@ -30,6 +42,8 @@ public class AirMiles implements SistemaAirMiles {
 
     public void registrarUsuario(int id) {
         arbol.agregarUsuario(id);
+        Usuario nuevo = arbol.devolverUsuario(id);
+        nuevo.posicionHeap = ranking.insertar(nuevo);
     }
 
     public void registrarUsuarioConReferidor(int id, int ref) {
@@ -37,7 +51,9 @@ public class AirMiles implements SistemaAirMiles {
         Usuario nuevo = arbol.devolverUsuario(id);
         Usuario referidor = arbol.devolverUsuario(ref);
         referidor.millasAcumuladas = referidor.millasAcumuladas + 500;
+        referidor.posicionHeap.modificar(referidor);
         nuevo.millasAcumuladas = 500;
+        nuevo.posicionHeap = ranking.insertar(nuevo);
         if (referidor.millasAcumuladas > arbol.millasMasAcumulador()) {
             arbol.nuevoMasAcumulador(referidor);
         }
@@ -58,6 +74,7 @@ public class AirMiles implements SistemaAirMiles {
         } else {
             actual.millasAcumuladas = actual.millasAcumuladas + millasAGanar;
         }
+        actual.posicionHeap.modificar(actual);
         if (actual.millasAcumuladas > arbol.millasMasAcumulador()) {
             arbol.nuevoMasAcumulador(actual);
         }
@@ -66,6 +83,7 @@ public class AirMiles implements SistemaAirMiles {
     public void canjearMillas(int id, double cantidad) {
         Usuario actual = arbol.devolverUsuario(id);
         actual.millasCanjeadas = actual.millasCanjeadas + cantidad;
+        actual.posicionHeap.modificar(actual);
         if (actual.millasCanjeadas + actual.millasTransferidas > arbol.millasMasCanjeador()) {
             arbol.nuevoMasCanjeador(actual);
         }
@@ -79,10 +97,6 @@ public class AirMiles implements SistemaAirMiles {
         transferidor.millasTransferidas = transferidor.millasTransferidas + cantidad;
 
         transferidor.posicionHeap.modificar(transferidor);
-
-        if (transferidor.millasCanjeadas + transferidor.millasTransferidas
-                > masCanjeador.millasCanjeadas + masCanjeador.millasTransferidas)
-            masCanjeador = transferidor;
 
         transferido.millasRecibidas = transferido.millasRecibidas + cantidad;
 
@@ -104,12 +118,12 @@ public class AirMiles implements SistemaAirMiles {
 
     public double consultarSaldo(int id) {
         Usuario actual = arbol.devolverUsuario(id);
-        return (actual.millasAcumuladas - actual.millasCanjeadas - actual.millasTransferidas);
+        return saldo(actual);
     }
 
     public String consultarCategoria(int id) {
         Usuario actual = arbol.devolverUsuario(id);
-        double millas = actual.millasAcumuladas - actual.millasCanjeadas - actual.millasTransferidas;
+        double millas = actual.millasAcumuladas;
         if (0 <= millas && millas < 10000) {
             return "Bronce";
         }
@@ -128,14 +142,14 @@ public class AirMiles implements SistemaAirMiles {
         int cantidad = Math.min(n, ranking.tamanio());
         int[] resultado = new int[cantidad];
 
-        Node[] extraidos = new Node[cantidad];
+        Usuario[] extraidos = new Usuario[cantidad];
 
         for (int i = 0; i < cantidad; i++) {
             extraidos[i] = ranking.extraerMaximo();
             resultado[i] = extraidos[i].identificador;
         }
         // Restaurar el heap y renovar los handles invalidados por las extracciones.
-        for (Node usuario : extraidos)
+        for (Usuario usuario : extraidos)
             usuario.posicionHeap = ranking.insertar(usuario);
         return resultado;
     }

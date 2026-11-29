@@ -2,9 +2,6 @@ package aed.tp2;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
-
-import java.sql.SQLOutput;
-
 import static org.junit.jupiter.api.Assertions.*;
 
 public class AirMilesTests {
