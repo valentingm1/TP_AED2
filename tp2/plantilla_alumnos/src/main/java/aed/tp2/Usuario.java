@@ -5,6 +5,10 @@ public class Usuario implements Comparable<Usuario>{
     private double millasAcumuladas;
     private double millasCanjeadas;
     private double millasTransferidas;
+    // NUEVO: Se separan del historico porque solo aumentan el saldo disponible.
+    private double millasRecibidas;
+    // NUEVO: Acceso a su entrada del heap sin recorrer el array.
+    private Handle<Usuario> posicionHeap;
     private Usuario exclusividad; //Si es null, no hubo transferencias. Si apunta a otro usuario, solo hizo transferencias con ese. Si apunta a sí mismo, hizo transferencias con más de uno
 
     Usuario (int data){
@@ -12,6 +16,7 @@ public class Usuario implements Comparable<Usuario>{
             this.millasAcumuladas = 0;
             this.millasCanjeadas = 0;
             this.millasTransferidas = 0;
+            this.millasRecibidas = 0;
             this.exclusividad = null;
         }    
 
@@ -31,6 +36,19 @@ public class Usuario implements Comparable<Usuario>{
         return this.millasTransferidas;
     }
 
+    public double devolverMillasRecibidas() {
+        return this.millasRecibidas;
+    }
+
+    public Handle<Usuario> devolverPosicionHeap() {
+        return this.posicionHeap;
+    }
+
+    // NUEVO: Al reinsertar en rankingMillas, el handle anterior ya no esta activo.
+    public void asignarPosicionHeap(Handle<Usuario> posicion) {
+        this.posicionHeap = posicion;
+    }
+
     public Usuario devolverExclusividad() {
         return this.exclusividad;
     }
@@ -45,6 +63,10 @@ public class Usuario implements Comparable<Usuario>{
 
     public void sumarMillasTransferidas(double millas) {
         this.millasTransferidas = this.millasTransferidas + millas;
+    }
+
+    public void sumarMillasRecibidas(double millas) {
+        this.millasRecibidas = this.millasRecibidas + millas;
     }
 
     public void exclusivo(Usuario otro){

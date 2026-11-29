@@ -9,10 +9,12 @@ public class Trie<T> {
         Nodo[] hijos;
         Boolean esPalabra;
 
+        
         Nodo (T data) {
             this.valor = data;
             this.padre = null;
-            this.hijos = new Nodo[58];//Todas las mayúsculas y minúsculas, sin contar acentos ni ñ
+            // NUEVO: Java exige el cast; este array privado solo recibe nodos de este trie.
+            this.hijos = (Nodo[]) new Trie<?>.Nodo[58];//Todas las mayúsculas y minúsculas, sin contar acentos ni ñ
             this.esPalabra = false;
         }
     }
@@ -56,26 +58,13 @@ public class Trie<T> {
         for (int i = 0; i < nombre.length(); i++) { //Recorre el trie buscando la última letra de la palabra
             char letra = nombre.charAt(i);
             actual = actual.hijos[letra - 'A'];
-        }
-        actual.esPalabra = false; //"Elimina" la palabra. Todavía no sé si quiero borrar la rama entera, pero la palabra ya no se reconoce
-        for (int i = 0; i < 58; i++) { //Revisa si la última letra de la palabra tiene un hijo. En ese caso, no se elimina nada
-            if (actual.hijos[i] != null) {
+            // NUEVO: Si no existe el camino, no hay ninguna palabra que eliminar.
+            if (actual == null) {
                 return;
             }
         }
-        actual = actual.padre; //Va a la ante última letra
-        for (int i = nombre.length() - 1; i > -1; i--) { //Recorre todas las letras. Actual siempre va a ser el padre de i
-            for (int j = 0; j < 58; j++) { //Busca todos los posibles hijos de la letra
-                if (actual.hijos[j] != null && i != (nombre.charAt(i) - 'A')) { //Si encuentra un hijo que no es i, borra i y se abandona el bucle para no borrar otras palabras
-                    char letra = nombre.charAt(i);
-                    actual.hijos[letra - 'A'].padre = actual;
-                    actual.hijos[letra - 'A'] = null;
-                    return;
-                }
-            }
-            actual = actual.padre;
-            char letra = nombre.charAt(i);
-            actual.hijos[letra - 'A'] = null; //Borra el hijo y se sigue con la próxima letra
-        }
+        // NUEVO: Borrado logico en O(|nombre|); conserva prefijos y otras palabras.
+        actual.esPalabra = false;
+        actual.valor = null;
     }
 }

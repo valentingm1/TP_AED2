@@ -5,22 +5,36 @@ public class AirMiles implements SistemaAirMiles {
     //Los usuarios es un ABB para agregarlos, con un heap para tenerlos en orden?
     //las promocioes son ??? 
     //seria conveniente guardar a los mas acumuladores y canjeadores como un atributo aparte? considerando que nos piden complejidad 1 por lo que no los podemos busacar en un arbol
+    // Todos los comentarios con "NUEVO:" hay que sacarlos
     ABB<Usuario> arbol;
     Trie<Promocion> trie;
     Usuario masAcumulador;
     Usuario masCanjeador;
+    private MaxHeap<Usuario> ranking;
 
     public AirMiles() {
-        arbol = new ABB();
-        trie = new Trie();
+        arbol = new ABB<>();
+        trie = new Trie<>();
+        //el comparador ordena por saldo y desempata por menor ID.
+        ranking = new MaxHeap<>((a, b) -> {
+            int orden = Double.compare(saldo(a), saldo(b));
+            return orden != 0 ? orden : Integer.compare(b.devolverIdentificador(), a.devolverIdentificador());
+        });
         masAcumulador = null;
         masCanjeador = null;
         Promocion promo = new Promocion(1, false, 0);
         trie.agregarPalabra("NoPromo", promo);
     }
 
+    // NUEVO: Usa el usuario ya localizado: comparar saldos cuesta O(1), sin buscar en el ABB.
+    private double saldo(Usuario usuario) {
+        return usuario.devolverMillasAcumuladas() + usuario.devolverMillasRecibidas()
+            - usuario.devolverMillasCanjeadas() - usuario.devolverMillasTransferidas();
+    }
+
     private double factorUsuario(Usuario actual) {
-        double millas = actual.devolverMillasAcumuladas() - actual.devolverMillasCanjeadas() - actual.devolverMillasTransferidas();
+        // NUEVO: El factor depende del historico; recibir o gastar millas no lo cambia.
+        double millas = actual.devolverMillasAcumuladas();
         if (0 <= millas && millas < 10000) {
             return 1;
         }
@@ -41,6 +55,8 @@ public class AirMiles implements SistemaAirMiles {
             masCanjeador = nuevo;
         }
         arbol.insertar(nuevo);
+        // NUEVO: El ABB y el heap comparten el mismo usuario; el handle permite reordenarlo.
+        nuevo.asignarPosicionHeap(ranking.insertar(nuevo));
     }
 
     public void registrarUsuarioConReferidor(int id, int ref) {
@@ -51,7 +67,11 @@ public class AirMiles implements SistemaAirMiles {
         nuevo = arbol.devolver(nuevo);
 
         referidor.sumarMillasAcumuladas(500);
-        nuevo.sumarMillasAcumuladas(id);
+        // NUEVO: Reordenar al referidor antes de insertar otro usuario en el heap.
+        referidor.devolverPosicionHeap().modificar(referidor);
+        // NUEVO: El bono del referido es fijo: 500 millas, independientemente de su ID.
+        nuevo.sumarMillasAcumuladas(500);
+        nuevo.asignarPosicionHeap(ranking.insertar(nuevo));
         if (referidor.devolverMillasAcumuladas() > masAcumulador.devolverMillasAcumuladas()) {
             masAcumulador = referidor;
         }
@@ -61,6 +81,10 @@ public class AirMiles implements SistemaAirMiles {
         Usuario actual = new Usuario(id);
         actual = arbol.devolver(actual);
         Promocion promo = trie.devolverPalabra(nombrePromo);
+        // NUEVO: Si la promocion no existe o fue finalizada, se aplica factor 1.
+        if (promo == null) {
+            promo = new Promocion(1, false, 0);
+        }
         double factorU = factorUsuario(actual);
         double millasAGanar = distancia * factorU * promo.devovlerFactor();
         if (promo.devolverConTope() == true) {
@@ -73,6 +97,8 @@ public class AirMiles implements SistemaAirMiles {
         } else {
             actual.sumarMillasAcumuladas(millasAGanar);
         }
+        // NUEVO: El vuelo cambia el saldo: se reordena solo la entrada de este usuario.
+        actual.devolverPosicionHeap().modificar(actual);
         if (actual.devolverMillasAcumuladas() > masAcumulador.devolverMillasAcumuladas()) {
             masAcumulador = actual;
         }
@@ -82,6 +108,8 @@ public class AirMiles implements SistemaAirMiles {
         Usuario actual = new Usuario(id);
         actual = arbol.devolver(actual);
         actual.sumarMillasCanjeadas(cantidad);
+        // NUEVO: El canje reduce el saldo disponible, pero conserva el historico.
+        actual.devolverPosicionHeap().modificar(actual);
         if (actual.devolverMillasCanjeadas() + actual.devolverMillasTransferidas() > masCanjeador.devolverMillasCanjeadas() + masCanjeador.devolverMillasTransferidas()) {
             masCanjeador = actual;
         }
@@ -93,7 +121,11 @@ public class AirMiles implements SistemaAirMiles {
         transferidor = arbol.devolver(transferidor);
         transferido = arbol.devolver(transferido);
         transferidor.sumarMillasTransferidas(cantidad);
-        transferido.sumarMillasAcumuladas(cantidad);        
+        // NUEVO: Actualizar cada prioridad antes de modificar la siguiente.
+        transferidor.devolverPosicionHeap().modificar(transferidor);
+        // NUEVO: Lo recibido aumenta el saldo, no la categoria ni el acumulado historico.
+        transferido.sumarMillasRecibidas(cantidad);
+        transferido.devolverPosicionHeap().modificar(transferido);
         if (transferidor.devolverExclusividad() == null || transferidor.devolverExclusividad() == transferido) {
             transferidor.exclusivo(transferido);
         } else {
@@ -101,6 +133,9 @@ public class AirMiles implements SistemaAirMiles {
         }
         if (transferido.devolverExclusividad() == null || transferido.devolverExclusividad() == transferidor) {
             transferido.exclusivo(transferidor);
+        } else {
+            // NUEVO: Recibir de otra persona tambien rompe la exclusividad del receptor.
+            transferido.noExclusivo();
         }
         if (transferidor.devolverMillasCanjeadas() + transferidor.devolverMillasTransferidas() > masCanjeador.devolverMillasCanjeadas() + masCanjeador.devolverMillasTransferidas()) {
             masCanjeador = transferidor;
@@ -110,13 +145,14 @@ public class AirMiles implements SistemaAirMiles {
     public double consultarSaldo(int id) {
         Usuario actual = new Usuario(id);
         actual = arbol.devolver(actual);
-        return (actual.devolverMillasAcumuladas() - actual.devolverMillasCanjeadas() - actual.devolverMillasTransferidas());
+        return saldo(actual);
     }
 
     public String consultarCategoria(int id) {
         Usuario actual = new Usuario(id);
         actual = arbol.devolver(actual);
-        double millas = (actual.devolverMillasAcumuladas() - actual.devolverMillasCanjeadas() - actual.devolverMillasTransferidas());
+        // NUEVO: La categoria usa vuelos y bonos historicos, igual que factorUsuario.
+        double millas = actual.devolverMillasAcumuladas();
         if (0 <= millas && millas < 10000) {
             return "Bronce";
         }
@@ -139,11 +175,12 @@ public class AirMiles implements SistemaAirMiles {
 
         for (int i = 0; i < cantidad; i++) {
             extraidos[i] = ranking.extraerMaximo();
-            resultado[i] = extraidos[i].identificador;
+            resultado[i] = extraidos[i].devolverIdentificador();
         }
-        // Restaurar el heap y renovar los handles invalidados por las extracciones.
+        // NUEVO: Restaurar el heap y renovar los handles invalidados por las extracciones.
+        // NUEVO: No se amplia el array al reinsertar: se conserva O(N log U).
         for (Usuario usuario : extraidos)
-            usuario.posicionHeap = ranking.insertar(usuario);
+            usuario.asignarPosicionHeap(ranking.insertar(usuario));
         return resultado;
     }
 
@@ -162,10 +199,14 @@ public class AirMiles implements SistemaAirMiles {
     }
 
     public int elMasAcumulador() {
+        // NUEVO: Sin usuarios no hay maximo; devolver -1 evita acceder a null y cuesta O(1).
+        if (masAcumulador == null) return -1;
         return masAcumulador.devolverIdentificador();
     }
 
     public int elMasCanjeador() {
+        // NUEVO: Se devuelve -1 en el sistema vacio, manteniendo la consulta en O(1).
+        if (masCanjeador == null) return -1;
         return masCanjeador.devolverIdentificador();
     }
 
