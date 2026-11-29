@@ -3,133 +3,35 @@ package aed.tp2;
 public class AirMiles implements SistemaAirMiles {
     /*COMPLETAR*/
     //Los usuarios es un ABB para agregarlos, con un heap para tenerlos en orden?
-    //las promocioes son ???
+    //las promocioes son ??? 
     //seria conveniente guardar a los mas acumuladores y canjeadores como un atributo aparte? considerando que nos piden complejidad 1 por lo que no los podemos busacar en un arbol
-    Node raiz;
-    Node ultimo;
-    Promos promoRaiz;
-    Node masAcumulador;
-    Node masCanjeador;
+    // Todos los comentarios con "NUEVO:" hay que sacarlos
+    ABB<Usuario> arbol;
+    Trie<Promocion> trie;
+    Usuario masAcumulador;
+    Usuario masCanjeador;
+    private MaxHeap<EntradaRanking> ranking;
 
-    private class Promos {
-        boolean esPromo;
-        double factor;
-        boolean conTope;
-        double tope;
-        Promos[] hijos;
-        Promos padre;
-
-            Promos() {
-                hijos = new Promos[58]; //Mayusculas, minusculas y los caracteres entre ambas (a quien se le ocurrió meter cosas en el medio?) sin ñ ni acentos
-                esPromo = false;
-                factor = 0;
-                conTope = false;
-                tope = 0;
-                padre = null;
-            }
+    public AirMiles() {
+        arbol = new ABB<>();
+        trie = new Trie<>();
+        // NUEVO: EntradaRanking define compareTo; el heap ya no recibe un comparador.
+        ranking = new MaxHeap<>();
+        masAcumulador = null;
+        masCanjeador = null;
+        Promocion promo = new Promocion(1, false, 0);
+        trie.agregarPalabra("NoPromo", promo);
     }
 
-
-    private class Node {
-    int identificador;
-    double millasAcumuladas;
-    double millasCanjeadas;
-    double millasTransferidas;
-    Node hijoi;
-    Node hijod;
-    Node siguiente;
-    Node exclusividad;
-        Node (int data){
-            identificador = data;
-            millasAcumuladas = 0;
-            millasCanjeadas = 0;
-            millasTransferidas = 0;
-            hijoi = null;
-            hijod = null;
-            siguiente = null;
-            exclusividad = null;
-            //agregar los atributos que guardan informacion
-        }    
+    // NUEVO: La entrada conserva el usuario; al cambiar sus millas solo hay que reordenarla.
+    private void actualizarRanking(Usuario usuario) {
+        Handle<EntradaRanking> posicion = usuario.devolverPosicionHeap();
+        posicion.modificar(posicion.valor());
     }
 
-    private Node encontrarUsuario(Node actual, int id) {
-        while (true) {
-            if (actual.identificador == id) {
-                return actual;
-            } else {
-                if (id > actual.identificador) {
-                    actual = actual.hijod;                    
-                } else {
-                    actual = actual.hijoi;
-                }
-            }
-        }
-    }
-
-    private Promos encontrarPromo(String nombre) {
-        Promos actual = promoRaiz;
-        for (int i = 0; i < nombre.length(); i++) {
-            char letra = nombre.charAt(i);
-            actual = actual.hijos[letra - 'A'];
-        }
-        return actual;
-    }
-
-    private void registrarUsuarioDesde(Node origen, int id) {
-        boolean romper = false;
-        Node actual = origen;
-        while (!romper) {
-                if (id > actual.identificador) {
-                    if (actual.hijod != null) {
-                        actual = actual.hijod;
-                    } else {
-                        actual.hijod = new Node(id);
-                        ultimo.siguiente = actual.hijod;
-                        ultimo = actual.hijod;
-                        romper = true;
-                    }
-                } else {
-                    if (actual.hijoi != null) {
-                        actual = actual.hijoi;
-                    } else {
-                        actual.hijoi = new Node(id);
-                        ultimo.siguiente = actual.hijoi;
-                        ultimo = actual.hijoi;
-                        romper = true;
-                    }
-                }
-            }
-    }
-
-    private void registrarUsuarioDesdeConReferidor(Node origen, int id) {
-        boolean romper = false;
-        Node actual = origen;
-        while (!romper) {
-                if (id > actual.identificador) {
-                    if (actual.hijod != null) {
-                        actual = actual.hijod;
-                    } else {
-                        actual.hijod = new Node(id);
-                        actual = actual.hijod;
-                        romper = true;
-                    }
-                } else {
-                    if (actual.hijoi != null) {
-                        actual = actual.hijoi;
-                    } else {
-                        actual.hijoi = new Node(id);
-                        actual = actual.hijoi;
-                        romper = true;
-                    }
-                }
-        }        
-        ultimo.siguiente = actual;
-        ultimo = actual;
-        actual.millasAcumuladas = 500;
-    }
-
-    private double factorUsuario(Node usuario) {
-        double millas = usuario.millasAcumuladas - usuario.millasCanjeadas - usuario.millasTransferidas;
+    private double factorUsuario(Usuario actual) {
+        // NUEVO: El factor depende del historico; recibir o gastar millas no lo cambia.
+        double millas = actual.devolverMillasAcumuladas();
         if (0 <= millas && millas < 10000) {
             return 1;
         }
@@ -142,129 +44,112 @@ public class AirMiles implements SistemaAirMiles {
         return 0;
     }
 
-    public AirMiles() {
-        //throw new UnsupportedOperationException("Sin implementar");
-        raiz = null;
-        masAcumulador = null;
-        masCanjeador = null;
-        ultimo = null;
-        promoRaiz = new Promos();
-        iniciarPromocion("NoPromo", 1);
-    }
 
     public void registrarUsuario(int id) {
-        //throw new UnsupportedOperationException("Sin implementar");
-        if (raiz == null) {
-            raiz = new Node(id);
-            masAcumulador = raiz;
-            masCanjeador = raiz;
-            ultimo = raiz;
-        } else {
-            registrarUsuarioDesde(raiz, id);
+        Usuario nuevo = new Usuario(id);
+        if (arbol.cardinal() == 0) { //Si nuevo es el primer usuario del sistema, lo asigna como mas acumulador y mas canjeador
+            masAcumulador = nuevo;
+            masCanjeador = nuevo;
         }
+        arbol.insertar(nuevo);
+        // NUEVO: El ABB y el heap comparten el mismo usuario; el handle permite reordenarlo.
+        nuevo.asignarPosicionHeap(ranking.insertar(new EntradaRanking(nuevo)));
     }
 
     public void registrarUsuarioConReferidor(int id, int ref) {
-        //throw new UnsupportedOperationException("Sin implementar");
-        //boolean romper = false;
-        Node actual = raiz;
-        Node referidor;
-        registrarUsuarioDesdeConReferidor(actual, id);
-        referidor = encontrarUsuario(actual, ref);        
-        /*while (romper) {
-            if (id > actual.identificador & ref > actual.identificador) {
-                actual = actual.hijod;
-            } else {
-                if (id < actual.identificador & ref < actual.identificador) {
-                    actual = actual.hijoi;
-                } else {
-                    registrarUsuarioDesdeConReferidor(actual, id);
-                    referidor = encontrarUsuario(actual, ref);
-                    romper = true;
-                }
-            }
-        }*/
-        referidor.millasAcumuladas = referidor.millasAcumuladas + 500;
-        if (referidor.millasAcumuladas > masAcumulador.millasAcumuladas) {
+        Usuario nuevo = new Usuario(id);
+        arbol.insertar(nuevo);
+        Usuario referidor = new Usuario(ref); //Creo un usuario temporal con el mismo id del referidor para poder buscarlo en el arbol. Es la única manera que encontré de buscar un usuario por id int en una clase genérica
+        referidor = arbol.devolver(referidor);
+        nuevo = arbol.devolver(nuevo);
+
+        referidor.sumarMillasAcumuladas(500);
+        // NUEVO: Reordenar al referidor antes de insertar otro usuario en el heap.
+        actualizarRanking(referidor);
+        // NUEVO: El bono del referido es fijo: 500 millas, independientemente de su ID.
+        nuevo.sumarMillasAcumuladas(500);
+        nuevo.asignarPosicionHeap(ranking.insertar(new EntradaRanking(nuevo)));
+        if (referidor.devolverMillasAcumuladas() > masAcumulador.devolverMillasAcumuladas()) {
             masAcumulador = referidor;
         }
     }
 
     public void acumularMillas(int id, double distancia, String nombrePromo) {
-        //throw new UnsupportedOperationException("Sin implementar");
-        Node usuario = encontrarUsuario(raiz, id);
-        Promos promo = encontrarPromo(nombrePromo);
-        double factorU = factorUsuario(usuario);
-        double millasAGanar = distancia * factorU * promo.factor;
-        if (promo.conTope == true) {
-            if (millasAGanar <= promo.tope) {
-                usuario.millasAcumuladas = usuario.millasAcumuladas + millasAGanar;
-                promo.tope = promo.tope - millasAGanar;
+        Usuario actual = new Usuario(id);
+        actual = arbol.devolver(actual);
+        Promocion promo = trie.devolverPalabra(nombrePromo);
+        // NUEVO: Si la promocion no existe o fue finalizada, se aplica factor 1.
+        if (promo == null) {
+            promo = new Promocion(1, false, 0);
+        }
+        double factorU = factorUsuario(actual);
+        double millasAGanar = distancia * factorU * promo.devovlerFactor();
+        if (promo.devolverConTope() == true) {
+            if (millasAGanar <= promo.devovlerTope()) {
+                actual.sumarMillasAcumuladas(millasAGanar);
+                promo.bajarTope(millasAGanar);
             } else {
-                usuario.millasAcumuladas = usuario.millasAcumuladas + distancia * factorU;
+                actual.sumarMillasAcumuladas(distancia * factorU);
             }
         } else {
-            usuario.millasAcumuladas = usuario.millasAcumuladas + millasAGanar;
+            actual.sumarMillasAcumuladas(millasAGanar);
         }
-        if (usuario.millasAcumuladas > masAcumulador.millasAcumuladas) {
-            masAcumulador = usuario;
+        // NUEVO: El vuelo cambia el saldo: se reordena solo la entrada de este usuario.
+        actualizarRanking(actual);
+        if (actual.devolverMillasAcumuladas() > masAcumulador.devolverMillasAcumuladas()) {
+            masAcumulador = actual;
         }
     }
 
     public void canjearMillas(int id, double cantidad) {
-        //throw new UnsupportedOperationException("Sin implementar");
-        Node actual = encontrarUsuario(raiz, id);
-        actual.millasCanjeadas = actual.millasCanjeadas + cantidad;
-        if (actual.millasCanjeadas > masCanjeador.millasCanjeadas) {
+        Usuario actual = new Usuario(id);
+        actual = arbol.devolver(actual);
+        actual.sumarMillasCanjeadas(cantidad);
+        // NUEVO: El canje reduce el saldo disponible, pero conserva el historico.
+        actualizarRanking(actual);
+        if (actual.devolverMillasCanjeadas() + actual.devolverMillasTransferidas() > masCanjeador.devolverMillasCanjeadas() + masCanjeador.devolverMillasTransferidas()) {
             masCanjeador = actual;
         }
     }
 
     public void transferirMillas(int origen, int destino, double cantidad) {
-        //throw new UnsupportedOperationException("Sin implementar");
-        //boolean romper = false;
-        Node actual = raiz;
-        Node transferidor;
-        Node transferido;
-        /*while (romper) {
-            if (origen > actual.identificador & destino > actual.identificador) {
-                actual = actual.hijod;
-            } else {
-                if (origen < actual.identificador & destino < actual.identificador) {
-                    actual = actual.hijoi;
-                } else {
-                    transferidor = encontrarUsuario(actual, origen);
-                    transferido = encontrarUsuario(actual, destino);
-                    romper = true;
-                }
-            }
-        }*/
-        transferidor = encontrarUsuario(actual, origen);
-        transferido = encontrarUsuario(actual, destino);
-        transferidor.millasTransferidas = transferidor.millasTransferidas + cantidad;
-        transferido.millasAcumuladas = transferido.millasAcumuladas + cantidad;
-        if (transferidor.exclusividad == null || transferidor.exclusividad == transferido) {
-            transferidor.exclusividad = transferido;
+        Usuario transferidor = new Usuario(origen);
+        Usuario transferido = new Usuario(destino);
+        transferidor = arbol.devolver(transferidor);
+        transferido = arbol.devolver(transferido);
+        transferidor.sumarMillasTransferidas(cantidad);
+        // NUEVO: Actualizar cada prioridad antes de modificar la siguiente.
+        actualizarRanking(transferidor);
+        // NUEVO: Lo recibido aumenta el saldo, no la categoria ni el acumulado historico.
+        transferido.sumarMillasRecibidas(cantidad);
+        actualizarRanking(transferido);
+        if (transferidor.devolverExclusividad() == null || transferidor.devolverExclusividad() == transferido) {
+            transferidor.exclusivo(transferido);
         } else {
-            transferidor.exclusividad = transferidor;
+            transferidor.noExclusivo();
         }
-        if (transferido.exclusividad == null || transferido.exclusividad == transferidor) {
-            transferido.exclusividad = transferidor;
+        if (transferido.devolverExclusividad() == null || transferido.devolverExclusividad() == transferidor) {
+            transferido.exclusivo(transferidor);
         } else {
-            transferido.exclusividad = transferido;
-        }        
+            // NUEVO: Recibir de otra persona tambien rompe la exclusividad del receptor.
+            transferido.noExclusivo();
+        }
+        if (transferidor.devolverMillasCanjeadas() + transferidor.devolverMillasTransferidas() > masCanjeador.devolverMillasCanjeadas() + masCanjeador.devolverMillasTransferidas()) {
+            masCanjeador = transferidor;
+        }
     }
 
     public double consultarSaldo(int id) {
-        //throw new UnsupportedOperationException("Sin implementar");
-        Node actual = encontrarUsuario(raiz, id);
-        return (actual.millasAcumuladas - actual.millasCanjeadas - actual.millasTransferidas);
+        Usuario actual = new Usuario(id);
+        actual = arbol.devolver(actual);
+        return actual.devolverSaldo();
     }
 
     public String consultarCategoria(int id) {
-        //throw new UnsupportedOperationException("Sin implementar");
-        Node actual = encontrarUsuario(raiz, id);
-        double millas = actual.millasAcumuladas - actual.millasCanjeadas - actual.millasTransferidas;
+        Usuario actual = new Usuario(id);
+        actual = arbol.devolver(actual);
+        // NUEVO: La categoria usa vuelos y bonos historicos, igual que factorUsuario.
+        double millas = actual.devolverMillasAcumuladas();
         if (0 <= millas && millas < 10000) {
             return "Bronce";
         }
@@ -274,98 +159,57 @@ public class AirMiles implements SistemaAirMiles {
         if (50000 <= millas && millas < 1000000) {
             return "Oro";
         }
-        return "Platino";
-        
+        return "Platino";        
     }
 
     public int[] rankingMillas(int n) {
-        throw new UnsupportedOperationException("Sin implementar");
+        if (n < 0) throw new IllegalArgumentException("Cantidad negativa");
+
+        int cantidad = Math.min(n, ranking.tamanio());
+        int[] resultado = new int[cantidad];
+
+        EntradaRanking[] extraidos = new EntradaRanking[cantidad];
+
+        for (int i = 0; i < cantidad; i++) {
+            extraidos[i] = ranking.extraerMaximo();
+            resultado[i] = extraidos[i].devolverUsuario().devolverIdentificador();
+        }
+        // NUEVO: Restaurar el heap y renovar los handles invalidados por las extracciones.
+        // NUEVO: No se amplia el array al reinsertar: se conserva O(N log U).
+        for (EntradaRanking entrada : extraidos)
+            entrada.devolverUsuario().asignarPosicionHeap(ranking.insertar(entrada));
+        return resultado;
     }
 
     public void iniciarPromocion(String nombre, double factor) {
-        //throw new UnsupportedOperationException("Sin implementar");
-        Promos actual = promoRaiz;
-        for (int i = 0; i < nombre.length(); i++) {
-            char letra = nombre.charAt(i);
-            if (actual.hijos[letra - 'A'] == null) {
-                actual.hijos[letra - 'A'] = new Promos();
-                actual.hijos[letra - 'A'].padre = actual;
-            }
-            actual = actual.hijos[letra - 'A'];
-        }
-        actual.esPromo = true;
-        actual.factor = factor;
-        actual.conTope = false;
-        actual.tope = 0;
+        Promocion promo = new Promocion(factor, false, 0);
+        trie.agregarPalabra(nombre, promo);
     }
 
     public void iniciarPromocionConTope(String nombre, double factor, double tope) {
-        //throw new UnsupportedOperationException("Sin implementar");
-        Promos actual = promoRaiz;
-        for (int i = 0; i < nombre.length(); i++) {
-            char letra = nombre.charAt(i);
-            if (actual.hijos[letra - 'A'] == null) {
-                actual.hijos[letra - 'A'] = new Promos();
-                actual.hijos[letra - 'A'].padre = actual;
-            }
-            actual = actual.hijos[letra - 'A'];
-        }
-        actual.esPromo = true;
-        actual.factor = factor;
-        actual.conTope = true;
-        actual.tope = tope;
+        Promocion promo = new Promocion(factor, true, tope);
+        trie.agregarPalabra(nombre, promo);
     }
 
     public void finalizarPromocion(String nombre) {
-        //No hay un test para verificar esto
-        Promos actual = promoRaiz;
-        for (int i = 0; i < nombre.length(); i++) {
-            char letra = nombre.charAt(i);
-            actual = actual.hijos[letra - 'A'];
-        }
-        actual.esPromo = false;
-        for (int i = 0; i < 58; i++) {
-            if (actual.hijos[i] != null) {
-                return;
-            }
-        }
-        actual = actual.padre;
-        for (int i = nombre.length() - 1; i > -1; i--) {
-            for (int j = 0; i < 58; i++) {
-                if (actual.hijos[j] != null && i != (nombre.charAt(i) - 'A')) {
-                    char letra = nombre.charAt(i);
-                    actual.hijos[letra - 'A'].padre = actual;
-                    actual.hijos[letra - 'A'] = null;
-                    return;
-                }
-            }
-            actual = actual.padre;
-            char letra = nombre.charAt(i);
-            actual.hijos[letra - 'A'] = null;
-        }
+        trie.eliminarPalabra(nombre);
     }
 
     public int elMasAcumulador() {
-        //throw new UnsupportedOperationException("Sin implementar");
-        if (masAcumulador == null) {
-            return -1;
-        } else {
-            return masAcumulador.identificador;
-        }
+        // NUEVO: Sin usuarios no hay maximo; devolver -1 evita acceder a null y cuesta O(1).
+        if (masAcumulador == null) return -1;
+        return masAcumulador.devolverIdentificador();
     }
 
     public int elMasCanjeador() {
-        //throw new UnsupportedOperationException("Sin implementar");
-        if (masCanjeador == null) {
-            return -1;
-        } else {
-            return masCanjeador.identificador;
-        }
+        // NUEVO: Se devuelve -1 en el sistema vacio, manteniendo la consulta en O(1).
+        if (masCanjeador == null) return -1;
+        return masCanjeador.devolverIdentificador();
     }
 
-    private boolean hayExclusividad(Node actual) {
-        if (actual.exclusividad != null && actual.exclusividad != actual) {
-            if (actual.exclusividad.exclusividad == actual && actual.identificador < actual.exclusividad.identificador) {
+    private boolean hayExclusividad(Usuario actual) {
+        if (actual.devolverExclusividad() != null && actual.devolverExclusividad() != actual) {
+            if (actual.devolverExclusividad().devolverExclusividad() == actual && actual.devolverIdentificador() < actual.devolverExclusividad().devolverIdentificador()) {
                 return true;
             }
         }
@@ -374,45 +218,27 @@ public class AirMiles implements SistemaAirMiles {
 
     public int[][] paresTransferidoresExclusivos() {
         //Recorro todo el arbol y reviso que puntero de exclusividad. Si ambos nodos se apuntan entre sí, los agrego al array solo si el nodo A tiene un id menor al nodo B
-        //throw new UnsupportedOperationException("Sin implementar");
-        /*Node actual = raiz;
-        boolean bajando = true;
-        while (true) {
-            while (bajando == true) {
-                if (actual.hijoi != null) {
-                    actual = actual.hijoi;
-                }
-                bajando = false;
+        Usuario actual;
+        int cantidadtotal = arbol.cardinal() / 2;
+        int[][] temp = new int[cantidadtotal][2];
+        int[][] res;
+        int cantidadpares = 0;
+        ABB<Usuario>.ABB_Iterador iter = arbol.iterador();
+        if (arbol.cardinal() != 0) {
+            while (iter.haySiguiente() == true) {
+                actual = iter.siguiente();
                 if (hayExclusividad(actual) == true) {
-                    //agregar el coso
+                    temp[cantidadpares][0] = actual.devolverIdentificador();
+                    temp[cantidadpares][1] = actual.devolverExclusividad().devolverIdentificador();
+                    cantidadpares = cantidadpares + 1;
                 }
-            while (bajando == false) {
-                if (actual.)
             }
         }
-        }*/
-        Node actual = raiz;
-        int[][] res = new int[0][2];
-        int[][] temp;
-        int contador = 0;
-        if (raiz == null) {
-            return res;
+        res = new int[cantidadpares][2];
+        for (int i = 0; i < cantidadpares; i++) {
+            res[i][0] = temp[i][0];
+            res[i][1] = temp[i][1];
         }
-        while (actual.siguiente != null) {
-            if (hayExclusividad(actual) == true) {
-                //agregar
-                temp = new int[contador + 1][2];
-                for (int i = 0; i < contador; i++) {
-                    temp[i][0] = res[i][0];
-                    temp[i][1] = res[i][1];
-                }
-                res = temp;
-                res[contador][0] = actual.identificador;
-                res[contador][1] = actual.exclusividad.identificador;
-                contador = contador + 1;
-            }
-            actual = actual.siguiente;
-        } 
         return res;
     }
 }

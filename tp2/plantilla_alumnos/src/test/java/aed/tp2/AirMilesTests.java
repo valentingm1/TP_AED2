@@ -535,4 +535,5 @@ public class AirMilesTests {
             visto[par[0]] = visto[par[1]] = true;
         }
     }
+
 }
