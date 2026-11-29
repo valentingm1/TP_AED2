@@ -11,7 +11,7 @@ public class Promocion {
         tope = c;
     }
 
-    public double devovlerFactor() {
+    public double devolverFactor() {
         return factor;
     }
 
@@ -19,7 +19,7 @@ public class Promocion {
         return conTope;
     }
     
-    public double devovlerTope() {
+    public double devolverTope() {
         return tope;
     }
 

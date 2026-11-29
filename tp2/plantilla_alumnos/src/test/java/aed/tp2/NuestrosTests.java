@@ -1,11 +1,9 @@
 package aed.tp2;
 
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import org.junit.jupiter.api.BeforeEach;
-
-import java.sql.SQLOutput;
-
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
 
 public class NuestrosTests {
     private AirMiles am;
@@ -38,5 +36,26 @@ public class NuestrosTests {
         am.acumularMillas(1, 100, "Zeta");
         
         assertEquals(300.0, am.consultarSaldo(1));
+    }
+
+    @Test
+    void promocionesContenidas() { //Verifico si una promoción sigue existiendo al borrar una promoción "madre" en el trie
+        am.registrarUsuario(1);
+        am.iniciarPromocion("Promo1", 2);
+        am.iniciarPromocion("Promo10", 1.5);
+
+        //100 * 1 * 2 = 200 
+        am.acumularMillas(1, 100, "Promo1");
+        assertEquals(200, am.consultarSaldo(1));
+
+        am.finalizarPromocion("Promo1");
+        
+        //200 + 100 * 1 * 1 = 300
+        am.acumularMillas(1, 100, "Promo1");
+        assertEquals(300, am.consultarSaldo(1));
+
+        //300 + 100 * 1 * 1.5 = 450
+        am.acumularMillas(1, 100, "Promo10");
+        assertEquals(450, am.consultarSaldo(1));
     }
 }

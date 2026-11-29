@@ -80,16 +80,19 @@ public class AirMiles implements SistemaAirMiles {
         Promocion promo = trie.devolverPalabra(nombrePromo);
         // NUEVO: Si la promocion no existe o fue finalizada, se aplica factor 1.
         if (promo == null) {
-            promo = new Promocion(1, false, 0);
+            promo = trie.devolverPalabra("NoPromo");
         }
         double factorU = factorUsuario(actual);
-        double millasAGanar = distancia * factorU * promo.devovlerFactor();
+        double millasAGanar = distancia * factorU * promo.devolverFactor();
         if (promo.devolverConTope() == true) {
-            if (millasAGanar <= promo.devovlerTope()) {
+            if (millasAGanar <= promo.devolverTope()) {
                 actual.sumarMillasAcumuladas(millasAGanar);
                 promo.bajarTope(millasAGanar);
             } else {
                 actual.sumarMillasAcumuladas(distancia * factorU);
+                if (millasAGanar == promo.devolverTope()) {
+                    trie.eliminarPalabra(nombrePromo);
+                }
             }
         } else {
             actual.sumarMillasAcumuladas(millasAGanar);
@@ -219,8 +222,8 @@ public class AirMiles implements SistemaAirMiles {
     public int[][] paresTransferidoresExclusivos() {
         //Recorro todo el arbol y reviso que puntero de exclusividad. Si ambos nodos se apuntan entre sí, los agrego al array solo si el nodo A tiene un id menor al nodo B
         Usuario actual;
-        int cantidadtotal = arbol.cardinal() / 2;
-        int[][] temp = new int[cantidadtotal][2];
+        int cantidadtotal = arbol.cardinal() / 2; //Si hay n usuarios, la máxima cantidad de pares sería n sobre 2. Si n es impar, se redondea para abajo
+        int[][] temp = new int[cantidadtotal][2]; //Creo un array temporal con el tamaño máximo posible de pares
         int[][] res;
         int cantidadpares = 0;
         ABB<Usuario>.ABB_Iterador iter = arbol.iterador();
