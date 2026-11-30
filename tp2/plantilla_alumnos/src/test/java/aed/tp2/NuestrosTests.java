@@ -4,7 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
+// Se decidió no plantear tests de las estructuras independientes a AirMiles puesto que los tests de la cátedra ya cubren la funcionalidad de las estructuras.
+// A continuación se plantean casos no contemplados en AirMilesTests. Especialmente se testean las promociones, puesto que acciones como la de eliminar una promoción son dejadas de lado en los tests de base.
 public class NuestrosTests {
     private AirMiles am;
 
@@ -21,7 +22,7 @@ public class NuestrosTests {
         assertEquals(0, am.paresTransferidoresExclusivos().length);
     }
 
-    @Test
+    @Test //Caso derivación a noPromo con promocion terminada.
     void acumularMillasYRanking() {
         am.registrarUsuario(1);
         

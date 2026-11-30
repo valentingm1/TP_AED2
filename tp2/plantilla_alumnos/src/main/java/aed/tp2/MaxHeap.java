@@ -6,7 +6,7 @@ public class MaxHeap<T extends Comparable<T>>{
 
     public class Referencia implements Handle<T> {
         private T valor;
-        // -1 indica que el handle no está activo.
+        // -1 indica que el handle no está activo
         private int indice = -1;
         private Referencia(T valor) {
             this.valor = valor;
@@ -32,6 +32,7 @@ public class MaxHeap<T extends Comparable<T>>{
         elementos = (Referencia[]) new MaxHeap<?>.Referencia[8];
     }
     //Lo casteo porque si no me tira error de array genérico/si pongo MaxHeap<> sin nada entre los <> me tira illegal start of type
+    //No quisimos importar arraylist de java por como está aclarado el asunto de bibliotecas en el enunciado del TP. En caso de haber podido utilizar la biblioteca de java, se hubiera importado y aplicado arraylist.
     private void ampliar() {
         Referencia[] nuevo =
                 (Referencia[]) new MaxHeap<?>.Referencia[elementos.length * 2];
@@ -80,7 +81,6 @@ public class MaxHeap<T extends Comparable<T>>{
         else bajar(i);
     }
     private boolean mayor(int a, int b) {
-        // NUEVO: Un resultado positivo indica mayor prioridad en el max heap.
         return elementos[a].valor.compareTo(elementos[b].valor) > 0;
     }
     private void intercambiar(int a, int b) {

@@ -1,5 +1,5 @@
 package aed.tp2;
-
+// Esta clase se crea por no poder hacer otro override de compareTo en la clase Usuario. Acá se implementa en función del criterio necesario para el heap, no para el árbol.
 public class EntradaRanking implements Comparable<EntradaRanking> {
     private Usuario usuario;
 

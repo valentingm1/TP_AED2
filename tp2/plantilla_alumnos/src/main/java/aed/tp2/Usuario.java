@@ -5,9 +5,7 @@ public class Usuario implements Comparable<Usuario>{
     private double millasAcumuladas;
     private double millasCanjeadas;
     private double millasTransferidas;
-    // NUEVO: Se separan del historico porque solo aumentan el saldo disponible.
     private double millasRecibidas;
-    // NUEVO: Acceso a su entrada del heap sin recorrer el array.
     private Handle<EntradaRanking> posicionHeap;
     private Usuario exclusividad; //Si es null, no hubo transferencias. Si apunta a otro usuario, solo hizo transferencias con ese. Si apunta a sí mismo, hizo transferencias con más de uno
 
@@ -40,7 +38,6 @@ public class Usuario implements Comparable<Usuario>{
         return this.millasRecibidas;
     }
 
-    // NUEVO: El ranking y consultarSaldo comparten este calculo O(1).
     public double devolverSaldo() {
         return millasAcumuladas + millasRecibidas - millasCanjeadas - millasTransferidas;
     }
@@ -49,7 +46,6 @@ public class Usuario implements Comparable<Usuario>{
         return this.posicionHeap;
     }
 
-    // NUEVO: Al reinsertar en rankingMillas, el handle anterior ya no esta activo.
     public void asignarPosicionHeap(Handle<EntradaRanking> posicion) {
         this.posicionHeap = posicion;
     }
@@ -81,7 +77,7 @@ public class Usuario implements Comparable<Usuario>{
     public void noExclusivo() {
         this.exclusividad = this;
     }
-
+// Este override define el criterio para al ABB, en la clase EntradaRanking se implementa el criterio para el MaxHeap.
     @Override
     public int compareTo(Usuario otro) {
         return (this.identificador - otro.devolverIdentificador());

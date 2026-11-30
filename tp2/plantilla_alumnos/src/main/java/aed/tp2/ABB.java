@@ -117,7 +117,7 @@ public class ABB<T extends Comparable<T>> {
             return sig.valor;       
         }
     }
-
+//hayAnterior y anterior no se implementan porque no se utilizan en el TP. Se dejan en la interfaz por estar incluidos en el template del TP. Pero como se puede ver en la plantilla correspondiente al taller de ABBs, allí tampoco se utilizan ni son exigidos. 
     public ABB_Iterador iterador() {
         return new ABB_Iterador();
     }

@@ -13,8 +13,8 @@ public class Trie<T> {
         Nodo (T data) {
             this.valor = data;
             this.padre = null;
-            // NUEVO: Java exige el cast; este array privado solo recibe nodos de este trie.
-            this.hijos = (Nodo[]) new Trie<?>.Nodo[256];//Todas las mayúsculas y minúsculas, sin contar acentos ni ñ
+            //No quisimos importar arraylist de java por como está aclarado el asunto de bibliotecas en el enunciado del TP. En caso de haber podido utilizar la biblioteca de java, se hubiera importado y aplicado arraylist.
+            this.hijos = (Nodo[]) new Trie<?>.Nodo[256];//se amplia la cantidad de caracteres de la entrega y se contempla en los tests propios
             this.esPalabra = false;
         }
     }
@@ -58,12 +58,10 @@ public class Trie<T> {
         for (int i = 0; i < nombre.length(); i++) { //Recorre el trie buscando la última letra de la palabra
             char letra = nombre.charAt(i);
             actual = actual.hijos[letra];
-            // NUEVO: Si no existe el camino, no hay ninguna palabra que eliminar.
             if (actual == null) {
                 return;
             }
         }
-        // NUEVO: Borrado logico en O(|nombre|); conserva prefijos y otras palabras.
         actual.esPalabra = false;
         actual.valor = null;
     }

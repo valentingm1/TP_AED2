@@ -5,7 +5,7 @@ public class Promocion {
     private boolean conTope; //Si es true, la promocion tiene tope y se tiene en cuenta el valor de tope
     private double tope;
 
-    Promocion(double a, boolean b, double c) { //Me gustaría darles mejores nombres, pero soo se usan una vez y no quiero terminar con algo como "factor = factor"
+    Promocion(double a, boolean b, double c) { //Deberían ser nombres más declarativos pero solo se usan una vez y se prefiere no terminar con algo como "factor = factor"
         factor = a;
         conTope = b;
         tope = c;
